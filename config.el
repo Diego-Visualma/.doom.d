@@ -88,14 +88,31 @@
 (after! org
   (setq org-agenda-files '("~/org/agenda.org" "~/org/todo.org" "~/org/gtd/"))
   ;; Variables for latex taken from recommendation in nix minimal configuration
-  (setq org-latex-compiler "lualatex")
-  (setq org-preview-latex-default-process 'dvisvgm))
+  ;;(setq org-latex-compiler "lualatex")
+  ;;(setq org-preview-latex-default-process 'dvisvgm)
+)
 
-(setq company-global-modes '(not org-mode))
+;;(setq company-global-modes '(not org-mode))
 
 (setq doom-font (font-spec :family "FiraCode Nerd Font Mono" :size 14)
-      doom-unicode-font (font-spec :family "Symbols Nerd Font Mono" :size 14)
+      doom-symbol-font (font-spec :family "Symbols Nerd Font Mono" :size 14)
       doom-variable-pitch-font (font-spec :family "FiraCode Nerd Font Mono" :size 14))
+
+(use-package! ox-extra
+  :after org
+  :config
+  (ox-extras-activate '(latex-header-blocks ignore-headlines))
+  (setq org-latex-pdf-process
+        '("pdflatex -interaction nonstopmode -output-directory %o %f"
+         "pdflatex -interaction nonstopmode -output-directory %o %f"
+         "pdflatex -interaction nonstopmode -output-directory %o %f"))
+  (setq org-latex-hyperref-template nil) ;; stop org adding hypersetup to latex export
+  ;; delete unwanted file extensions after latexMK
+  (setq org-latex-logfiles-extensions
+        (quote ("lof" "lot" "tex~" "aux" "idx" "log" "out" "toc" "nav" "snm" "vrb" "dvi" "fdb_latexmk" "blg" "brf" "fls" "entoc" "ps" "spl" "bbl" "xmpi" "run.xml" "bcf" "acn" "acr" "alg" "glg" "gls" "ist")))
+
+  (unless (boundp 'org-latex-classes)
+    (setq org-latex-classes nil)))
 
 (use-package! org-super-agenda
   :after org-agenda
@@ -143,33 +160,34 @@
    ("C-c n l" . consult-org-roam-forward-links)
    ("C-c n r" . consult-org-roam-search))
 
-(setq org-gtd-update-ack "3.0.0")
-(use-package! org-gtd
-  :after org
-  :config
-  (setq org-gtd-directory "~/org/gtd")
-  (setq org-edna-use-inheritance t)
-  (org-edna-mode)
-  (map! :leader
-        (:prefix ("d" . "org-gtd")
-         :desc "Capture"        "c"  #'org-gtd-capture
-         :desc "Engage"         "e"  #'org-gtd-engage
-         :desc "Process inbox"  "p"  #'org-gtd-process-inbox
-         :desc "Show all next"  "n"  #'org-gtd-show-all-next
-         :desc "Stuck projects" "s"  #'org-gtd-review-stuck-projects))
-  (map! :map org-gtd-clarify-map
-        :desc "Organize this item" "C-c c" #'org-gtd-organize))
+;; (setq org-gtd-update-ack "3.0.0")
+;; (use-package! org-gtd
+;;   :after org
+;;   :config
+;;   (setq org-gtd-directory "~/org/gtd")
+;;   (setq org-edna-use-inheritance t)
+;;   (org-edna-mode)
+;;   (map! :leader
+;;         (:prefix ("d" . "org-gtd")
+;;          :desc "Capture"        "c"  #'org-gtd-capture
+;;          :desc "Engage"         "e"  #'org-gtd-engage
+;;          :desc "Process inbox"  "p"  #'org-gtd-process-inbox
+;;          :desc "Show all next"  "n"  #'org-gtd-show-all-next
+;;          :desc "Stuck projects" "s"  #'org-gtd-review-stuck-projects))
+;;   (map! :map org-gtd-clarify-map
+;;         :desc "Organize this item" "C-c c" #'org-gtd-organize))
 
-(use-package! websocket
-  :after org-roam)
+;; (use-package! websocket
+;;   :after org-roam)
 
-(use-package! org-roam-ui
-  :after org-roam
-  :config
-  (setq org-roam-ui-sync-theme t
-        org-roam-ui-follow t
-        org-roam-ui-update-on-save t
-        org-roam-ui-open-on-start t))
+;; (use-package! org-roam-ui
+;;   :after org-roam
+;;   :config
+;;   (setq org-roam-ui-sync-theme t
+;;         org-roam-ui-follow t
+;;         org-roam-ui-update-on-save t
+;;         org-roam-ui-open-on-start t))
+
 (use-package! org-journal
   :after org
   :config
@@ -184,17 +202,20 @@
   (ispell-hunspell-add-multi-dic "es_MX,en_US")
   (setq ispell-dictionary "es_MX,en_US"))
 
-(require 'org-protocol)
+;;(require 'org-protocol)
 
-(use-package delve
-  :after (org-roam)
-  :demand t
-  :bind
-  (("<f12>" . delve))
-  :config
-  (setq delve-dashboard-tags '("Tag1" "Tag2"))
-  (add-hook #'delve-mode-hook #'delve-compact-view-mode)
-  (delve-global-minor-mode))
+;; (use-package delve
+;;   :after (org-roam)
+;;   :demand t
+;;   :bind
+;;   (("<f12>" . delve))
+;;   :config
+;;   (setq delve-dashboard-tags '("Tag1" "Tag2"))
+;;   (add-hook #'delve-mode-hook #'delve-compact-view-mode)
+;;   (delve-global-minor-mode))
+
+;; Avoid using non-POSIX shell (fish)
+(setq shell-file-name (executable-find "bash"))
 
 ;; For enablyng copy from WSL emacs to Windows clipboard
 (when (string-match "-[Mm]icrosoft" operating-system-release)
@@ -206,4 +227,51 @@
    (shell-command (concat "clip.exe < " mytemp))
    (delete-file mytemp))
 
+ (defun wsl-clipboard-to-string ()
+   "Return Windows Clipboard as string."
+   (let ((coding-system-for-read 'dos))
+     (substring; remove added trailing \n
+        (shell-command-to-string
+         "powershell.exe -Command Get-Clipboard") 0 -1)))
+
+ (defun wsl-paste-from-clipboard (arg)
+   "Insert Windows clipborad at point. With prefix Arg, also add to kill-ring"
+   (interactive "P")
+   (let ((clip (wsl-clipboard-to-string)))
+  (insert clip)
+  (if arg (kill-new clip))))
+
  (advice-add 'kill-new :after #'wsl-copy-clip))
+
+
+;; Emacs LSP Booster
+(defun lsp-booster--advice-json-parse (old-fn &rest args)
+  "Try to parse bytecode instead of json."
+  (or
+   (when (equal (following-char) ?#)
+     (let ((bytecode (read (current-buffer))))
+       (when (byte-code-function-p bytecode)
+         (funcall bytecode))))
+   (apply old-fn args)))
+(advice-add (if (progn (require 'json)
+                       (fboundp 'json-parse-buffer))
+                'json-parse-buffer
+              'json-read)
+            :around
+            #'lsp-booster--advice-json-parse)
+
+(defun lsp-booster--advice-final-command (old-fn cmd &optional test?)
+  "Prepend emacs-lsp-booster command to lsp CMD."
+  (let ((orig-result (funcall old-fn cmd test?)))
+    (if (and (not test?)                             ;; for check lsp-server-present?
+             (not (file-remote-p default-directory)) ;; see lsp-resolve-final-command, it would add extra shell wrapper
+             lsp-use-plists
+             (not (functionp 'json-rpc-connection))  ;; native json-rpc
+             (executable-find "emacs-lsp-booster"))
+        (progn
+          (when-let ((command-from-exec-path (executable-find (car orig-result))))  ;; resolve command from exec-path (in case not found in $PATH)
+            (setcar orig-result command-from-exec-path))
+          (message "Using emacs-lsp-booster for %s!" orig-result)
+          (cons "emacs-lsp-booster" orig-result))
+      orig-result)))
+(advice-add 'lsp-resolve-final-command :around #'lsp-booster--advice-final-command)

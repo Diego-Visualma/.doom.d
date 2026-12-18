@@ -173,14 +173,21 @@ The other hosts have not pulled or synced this state yet.
 
 Next steps, in order:
 
-1. Decide how `~/org` syncs. It is both a git repo and a Syncthing folder
-   today, shared with one stale device, and it has uncommitted changes
-   dating back to 2024. That overlap can produce diverging copies. The
-   proposal on the table: git as the only transport between computers,
-   automated with `git-sync` (Home Manager has `services.git-sync`); on the
-   phone, Orgzly Revived's git sync first (experimental), Syncthing-Fork to
-   one always-on server as the fallback. Waiting on the user; ask before
-   changing either side.
+1. Implement the `~/org` sync decided on 2026-12-17: git is the only
+   transport between computers, automated with `git-sync` (Home Manager
+   has `services.git-sync`); on the phone, Orgzly Revived's git sync first
+   (experimental), Syncthing-Fork to one always-on server as the fallback.
+   State on the WSL host as of 2026-12-18: `~/org` is clean and pushed,
+   but it is still a Syncthing folder, shared with one stale device. That
+   folder was added in Syncthing's GUI, not in Nix: the Nix config's
+   Syncthing module only enables the service. To do, in order:
+   - Remove the `~/org` folder from Syncthing on every host that has it
+     (and `~/org/.stfolder` afterwards), before `git-sync` starts.
+   - Add `services.git-sync` for `~/org` to the Nix workstation config.
+     Open question: the service pushes over SSH without a terminal, so it
+     needs a key it can use unattended (a FIDO key that wants a touch
+     won't do). Plan it and have it reviewed; the user runs the rebuild.
+   - Phone: Orgzly Revived with a repo-scoped deploy key.
 2. Fix `doom sync` on the Pop!_OS desktop where it fails. The error hasn't
    been captured: get its output before guessing. The Doom checkout there
    may be too old for Emacs 31.

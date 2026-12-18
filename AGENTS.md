@@ -173,21 +173,50 @@ The other hosts have not pulled or synced this state yet.
 
 Next steps, in order:
 
-1. Implement the `~/org` sync decided on 2026-12-17: git is the only
-   transport between computers, automated with `git-sync` (Home Manager
-   has `services.git-sync`); on the phone, Orgzly Revived's git sync first
-   (experimental), Syncthing-Fork to one always-on server as the fallback.
-   State on the WSL host as of 2026-12-18: `~/org` is clean and pushed,
-   but it is still a Syncthing folder, shared with one stale device. That
-   folder was added in Syncthing's GUI, not in Nix: the Nix config's
-   Syncthing module only enables the service. To do, in order:
-   - Remove the `~/org` folder from Syncthing on every host that has it
-     (and `~/org/.stfolder` afterwards), before `git-sync` starts.
-   - Add `services.git-sync` for `~/org` to the Nix workstation config.
-     Open question: the service pushes over SSH without a terminal, so it
-     needs a key it can use unattended (a FIDO key that wants a touch
-     won't do). Plan it and have it reviewed; the user runs the rebuild.
-   - Phone: Orgzly Revived with a repo-scoped deploy key.
+1. Finish the `~/org` sync decided on 2026-12-17: git is the only
+   transport between computers; on the phone, Orgzly Revived's git sync
+   first (experimental), Syncthing-Fork to one always-on server as the
+   fallback. State as of 2026-12-18:
+   - Done on the WSL host: `~/org` is no longer a Syncthing folder.
+   - Committed, not activated (the user rebuilds): `users/apps/org-sync.nix`
+     in the Nix workstation config, a systemd user timer (`org-sync.timer`,
+     every 2 minutes) running a plain-git script: commit, fetch, then
+     fast-forward, push or rebase. It replaced the planned
+     `services.git-sync`, which commits on every save and hides failures
+     (the reasons are in that file's header). The script passed tests on
+     throwaway repos, in an empty environment like the unit's, and an
+     independent review of its first version; it has never run on `~/org`.
+     It uses the passphrase-less `~/.ssh/id_ed25519`, which reaches GitHub
+     unattended from the WSL host (checked). Decided on 2026-12-18: keep
+     that key for now, a repo-scoped key per host later (one line, `key`,
+     in `org-sync.nix`).
+   - A sync that needs a person writes the reason to
+     `~/.local/state/org-sync/failed`; `config.el` shows "org-sync failed"
+     in the mode line while that file exists (not looked at in a frame).
+   - `~/org`, committed locally on the WSL host, not pushed (the first
+     timer run pushes it): `.orgids` and LaTeX by-products are ignored and
+     untracked, `.attach/` is tracked, and binary formats (images, PDFs,
+     office documents, archives, audio, video) are git-lfs files
+     (`.gitattributes`). LFS needs nothing per clone: Home Manager sets the
+     filters (`programs.git.lfs`), and git-lfs installs its hooks the
+     first time a filter runs.
+
+   To do, in order:
+   - The user rebuilds; then check
+     `systemctl --user list-timers org-sync.timer`,
+     `journalctl --user -u org-sync` and that the push carried the LFS
+     object (`git -C ~/org lfs ls-files`, the attachment on GitHub).
+   - Other hosts (all offline on 2026-12-18): remove the `~/org` folder
+     from Syncthing first (the timer refuses to start while
+     `~/org/.stfolder` exists), check the key reaches GitHub, then switch.
+     A host whose `~/org/.attach` holds files the WSL host didn't have
+     will commit them; the same file on both sides merges cleanly.
+   - Phone: Orgzly Revived with a repo-scoped deploy key. Its git sync
+     (JGit) is not expected to fetch LFS objects: check what it does with
+     the pointer files.
+   - Open: moving the remote to the user's self-hosted Forgejo (LFS
+     without GitHub's quota). The phone and every host must reach it from
+     outside the LAN. After a move: `git lfs push --all <remote>`.
 2. Fix `doom sync` on the Pop!_OS desktop where it fails. The error hasn't
    been captured: get its output before guessing. The Doom checkout there
    may be too old for Emacs 31.

@@ -188,6 +188,29 @@
              (file-in-directory-p buffer-file-name org-directory))))
 (add-hook 'doom-first-file-hook #'auto-save-visited-mode)
 
+;; ~/org is synced with its git remote by a systemd timer (org-sync, from the
+;; Nix config: users/apps/org-sync.nix). When a sync needs a person (a
+;; conflict, a merge left half done, no network for 20 minutes), the script
+;; writes the reason to this file, and removes it after the next good run.
+;; Show it in every mode line; hover for the reason.
+(defvar +org-sync-failed-file
+  (expand-file-name "org-sync/failed"
+                    (or (getenv "XDG_STATE_HOME") "~/.local/state"))
+  "File that exists while the last sync of `org-directory' failed.")
+
+(defun +org-sync-modeline ()
+  "Return a mode line warning while `+org-sync-failed-file' exists."
+  (when (file-exists-p +org-sync-failed-file)
+    (propertize
+     " org-sync failed "
+     'face 'error
+     'help-echo (lambda (&rest _)
+                  (with-temp-buffer
+                    (insert-file-contents +org-sync-failed-file)
+                    (string-trim (buffer-string)))))))
+
+(add-to-list 'global-mode-string '(:eval (+org-sync-modeline)) t)
+
 
 ;; Emacs LSP Booster (github.com/blahgeek/emacs-lsp-booster). Doom's +booster
 ;; flag only covers eglot, so lsp-mode still needs this advice.

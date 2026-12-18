@@ -146,6 +146,37 @@ without being asked.
   (`+org-capture/open-frame`, window title `doom-capture`). Renaming or
   removing those breaks the keybindings.
 
+## The `~/org` sync
+
+Set up on 2026-12-18. The moving parts are in three repos:
+
+- **Nix workstation config**, `users/apps/org-sync.nix`: a systemd user
+  timer (`org-sync.timer`, every 2 minutes) runs a plain-git script:
+  commit everything, fetch, then fast-forward, push, or rebase and push.
+  It uses the passphrase-less `~/.ssh/id_ed25519`. Home Manager's
+  `services.git-sync` was the first plan and was dropped: it commits on
+  every save and hides failures (that file's header has the reasons).
+- **This repo**, `config.el`: a sync that needs a person (a conflict, a
+  git operation left half done, no network for 20 minutes) writes the
+  reason to `~/.local/state/org-sync/failed`, and the mode line shows
+  "org-sync failed" while that file exists. The next good run removes it.
+- **`~/org`**: `.gitignore` keeps per-host and build files out (`.orgids`,
+  LaTeX by-products); `.attach/` is tracked, with binary formats as
+  git-lfs files (`.gitattributes`). LFS needs nothing per clone: Home
+  Manager sets the filters (`programs.git.lfs`), and git-lfs installs its
+  hooks the first time a filter runs.
+
+```sh
+systemctl --user list-timers org-sync.timer
+journalctl --user -u org-sync -n 20
+cat ~/.local/state/org-sync/failed      # absent when the last run was good
+```
+
+A conflict never touches the notes: the script tests the merge in memory,
+fails, and leaves local and remote commits side by side. Merge
+`origin/main` by hand in Magit; the next run pushes the result. `~/org`
+must never be a Syncthing folder again.
+
 ## Things that look wrong and aren't
 
 - Org, org-roam and consult-org-roam are loaded seconds after the daemon
@@ -165,7 +196,7 @@ without being asked.
 - To-dos are plain Org (capture, agenda, `org-super-agenda`). `org-gtd`,
   `delve`, `lister` and `org-roam-ui` were tried and removed on 2026-12-17.
 
-## Status (as of 2026-12-17)
+## Status (as of 2026-12-18)
 
 Verified on the WSL host only: Emacs 31.1 (pgtk), Doom 2.2.4, `doom sync`
 succeeds, the daemon starts, Org and org-roam load, the clipboard works.
@@ -176,47 +207,31 @@ Next steps, in order:
 1. Finish the `~/org` sync decided on 2026-12-17: git is the only
    transport between computers; on the phone, Orgzly Revived's git sync
    first (experimental), Syncthing-Fork to one always-on server as the
-   fallback. State as of 2026-12-18:
-   - Done on the WSL host: `~/org` is no longer a Syncthing folder.
-   - Committed, not activated (the user rebuilds): `users/apps/org-sync.nix`
-     in the Nix workstation config, a systemd user timer (`org-sync.timer`,
-     every 2 minutes) running a plain-git script: commit, fetch, then
-     fast-forward, push or rebase. It replaced the planned
-     `services.git-sync`, which commits on every save and hides failures
-     (the reasons are in that file's header). The script passed tests on
-     throwaway repos, in an empty environment like the unit's, and an
-     independent review of its first version; it has never run on `~/org`.
-     It uses the passphrase-less `~/.ssh/id_ed25519`, which reaches GitHub
-     unattended from the WSL host (checked). Decided on 2026-12-18: keep
-     that key for now, a repo-scoped key per host later (one line, `key`,
-     in `org-sync.nix`).
-   - A sync that needs a person writes the reason to
-     `~/.local/state/org-sync/failed`; `config.el` shows "org-sync failed"
-     in the mode line while that file exists (not looked at in a frame).
-   - `~/org`, committed locally on the WSL host, not pushed (the first
-     timer run pushes it): `.orgids` and LaTeX by-products are ignored and
-     untracked, `.attach/` is tracked, and binary formats (images, PDFs,
-     office documents, archives, audio, video) are git-lfs files
-     (`.gitattributes`). LFS needs nothing per clone: Home Manager sets the
-     filters (`programs.git.lfs`), and git-lfs installs its hooks the
-     first time a filter runs.
+   fallback. How it works is in "The `~/org` sync" above. State as of
+   2026-12-18:
+   - Working on the WSL host only: the timer's first runs succeeded and
+     pushed, the LFS attachment included. Not yet seen there: the commit
+     of a note edited in Emacs, and the mode line warning in a frame.
+   - The Nix workstation config's commit that adds `org-sync.nix` was
+     not pushed on 2026-12-18. The other hosts need it before they
+     switch.
 
    To do, in order:
-   - The user rebuilds; then check
-     `systemctl --user list-timers org-sync.timer`,
-     `journalctl --user -u org-sync` and that the push carried the LFS
-     object (`git -C ~/org lfs ls-files`, the attachment on GitHub).
    - Other hosts (all offline on 2026-12-18): remove the `~/org` folder
      from Syncthing first (the timer refuses to start while
-     `~/org/.stfolder` exists), check the key reaches GitHub, then switch.
-     A host whose `~/org/.attach` holds files the WSL host didn't have
-     will commit them; the same file on both sides merges cleanly.
+     `~/org/.stfolder` exists), check that `~/.ssh/id_ed25519` reaches
+     GitHub without a prompt, then switch. A host whose `~/org/.attach`
+     holds files the WSL host didn't have will commit them; the same
+     file on both sides merges cleanly.
    - Phone: Orgzly Revived with a repo-scoped deploy key. Its git sync
      (JGit) is not expected to fetch LFS objects: check what it does with
      the pointer files.
-   - Open: moving the remote to the user's self-hosted Forgejo (LFS
-     without GitHub's quota). The phone and every host must reach it from
-     outside the LAN. After a move: `git lfs push --all <remote>`.
+   - Decided on 2026-12-18: the account-wide key stays for now; each
+     host gets a repo-scoped key later (one line, `key`, in
+     `org-sync.nix`).
+   - Open, the user's call: moving the remote to the self-hosted Forgejo
+     (LFS without GitHub's quota). The phone and every host must reach it
+     from outside the LAN. After a move: `git lfs push --all <remote>`.
 2. Fix `doom sync` on the Pop!_OS desktop where it fails. The error hasn't
    been captured: get its output before guessing. The Doom checkout there
    may be too old for Emacs 31.

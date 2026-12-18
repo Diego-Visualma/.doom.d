@@ -99,7 +99,7 @@
       doom-variable-pitch-font (font-spec :family "FiraCode Nerd Font Mono" :size 14))
 
 (use-package! ox-extra
-  :after org
+  :after ox
   :config
   (ox-extras-activate '(latex-header-blocks ignore-headlines))
   (setq org-latex-pdf-process
@@ -121,78 +121,42 @@
   (org-super-agenda-mode))
 
 (use-package! org-ql
-  :after org)
+  :defer t)
 
-(use-package! org-roam
-  :after org
+;; org-roam itself is set up by Doom (:lang org +roam). The directories are
+;; read while it loads, so they are set here, before that.
+(setq org-roam-directory "~/org/roam"
+      org-roam-dailies-directory "~/org/roam/journals")
+
+(after! org-roam
+  (setq org-roam-capture-templates
+        '(("d" "default" plain "%?"
+           :target (file+head "pages/%<%Y%m%d%H%M%S>-${slug}.org" "#+title: ${title}\n")
+           :unnarrowed t))))
+
+(use-package! consult-org-roam
+  :after org-roam
+  :custom
+  ;; Use `ripgrep' for searching with `consult-org-roam-search'
+  (consult-org-roam-grep-func #'consult-ripgrep)
+  ;; Narrow key for org-roam buffers in `consult-buffer'
+  (consult-org-roam-buffer-narrow-key ?r)
+  ;; Show org-roam buffers right after the other buffers in `consult-buffer'
+  (consult-org-roam-buffer-after-buffers t)
   :config
-  (setq org-roam-directory "~/org/roam")
-  (setq org-roam-index-file "~/org/roam/index.org")
-  (setq org-roam-dailies-directory "~/org/roam/journals")
-  (setq org-roam-capture-templates '(
-         ("d" "default" plain "%?"
-          :target  (file+head "pages/%<%Y%m%d%H%M%S>-${slug}.org" "#+title: ${title}\n")
-          :unnarrowed t)
-        )))
+  (consult-org-roam-mode 1)
+  ;; No automatic preview for forward links; preview on demand with M-.
+  (consult-customize consult-org-roam-forward-links :preview-key "M-."))
 
-(use-package consult-org-roam
-   :after org-roam
-   :init
-   (require 'consult-org-roam)
-   ;; Activate the minor mode
-   (consult-org-roam-mode 1)
-   :custom
-   ;; Use `ripgrep' for searching with `consult-org-roam-search'
-   (consult-org-roam-grep-func #'consult-ripgrep)
-   ;; Configure a custom narrow key for `consult-buffer'
-   (consult-org-roam-buffer-narrow-key ?r)
-   ;; Display org-roam buffers right after non-org-roam buffers
-   ;; in consult-buffer (and not down at the bottom)
-   (consult-org-roam-buffer-after-buffers t)
-   ;; Eventually suppress previewing for certain functions
-   (consult-customize
-    consult-org-roam-forward-links
-    :preview-key "M-.")
-   :bind
-   ;; Define some convenient keybindings as an addition
-   ("C-c n e" . consult-org-roam-file-find)
-   ("C-c n b" . consult-org-roam-backlinks)
-   ("C-c n l" . consult-org-roam-forward-links)
-   ("C-c n r" . consult-org-roam-search))
+;; The commands are autoloaded, so the keys work before org-roam has loaded.
+(map! "C-c n e" #'consult-org-roam-file-find
+      "C-c n b" #'consult-org-roam-backlinks
+      "C-c n l" #'consult-org-roam-forward-links
+      "C-c n r" #'consult-org-roam-search)
 
-;; (setq org-gtd-update-ack "3.0.0")
-;; (use-package! org-gtd
-;;   :after org
-;;   :config
-;;   (setq org-gtd-directory "~/org/gtd")
-;;   (setq org-edna-use-inheritance t)
-;;   (org-edna-mode)
-;;   (map! :leader
-;;         (:prefix ("d" . "org-gtd")
-;;          :desc "Capture"        "c"  #'org-gtd-capture
-;;          :desc "Engage"         "e"  #'org-gtd-engage
-;;          :desc "Process inbox"  "p"  #'org-gtd-process-inbox
-;;          :desc "Show all next"  "n"  #'org-gtd-show-all-next
-;;          :desc "Stuck projects" "s"  #'org-gtd-review-stuck-projects))
-;;   (map! :map org-gtd-clarify-map
-;;         :desc "Organize this item" "C-c c" #'org-gtd-organize))
-
-;; (use-package! websocket
-;;   :after org-roam)
-
-;; (use-package! org-roam-ui
-;;   :after org-roam
-;;   :config
-;;   (setq org-roam-ui-sync-theme t
-;;         org-roam-ui-follow t
-;;         org-roam-ui-update-on-save t
-;;         org-roam-ui-open-on-start t))
-
-(use-package! org-journal
-  :after org
-  :config
-  (setq org-journal-dir "~/org/journal/"
-        org-journal-date-format "%A, %d %B %Y"
+;; org-journal is set up by Doom (:lang org +journal), in {org-directory}/journal.
+(after! org-journal
+  (setq org-journal-date-format "%A, %d %B %Y"
         org-journal-file-type 'monthly))
 
 (after! ispell
@@ -204,74 +168,56 @@
 
 ;;(require 'org-protocol)
 
-;; (use-package delve
-;;   :after (org-roam)
-;;   :demand t
-;;   :bind
-;;   (("<f12>" . delve))
-;;   :config
-;;   (setq delve-dashboard-tags '("Tag1" "Tag2"))
-;;   (add-hook #'delve-mode-hook #'delve-compact-view-mode)
-;;   (delve-global-minor-mode))
-
 ;; Avoid using non-POSIX shell (fish)
 (setq shell-file-name (executable-find "bash"))
 
-;; For enablyng copy from WSL emacs to Windows clipboard
-(when (string-match "-[Mm]icrosoft" operating-system-release)
-  ;; WSL: WSL1 has "-Microsoft", WSL2 has "-microsoft-standard"
- (defun wsl-copy-clip (&rest _args)
-   "Copy current-kill to WSL clip.exe"
-   (setq mytemp (make-temp-file "winclip"))
-   (write-region (current-kill 0 t) nil mytemp)
-   (shell-command (concat "clip.exe < " mytemp))
-   (delete-file mytemp))
+;; WSLg: the pgtk clipboard reaches Windows by itself, both ways. WSLg offers
+;; Windows text as STRING (lossy: emoji become "??") and as
+;; text/plain;charset=utf-8, and Emacs asks for STRING first by default.
+(when (featurep :system 'wsl)
+  (setq x-select-request-type '(text/plain\;charset=utf-8 UTF8_STRING STRING)))
 
- (defun wsl-clipboard-to-string ()
-   "Return Windows Clipboard as string."
-   (let ((coding-system-for-read 'dos))
-     (substring; remove added trailing \n
-        (shell-command-to-string
-         "powershell.exe -Command Get-Clipboard") 0 -1)))
-
- (defun wsl-paste-from-clipboard (arg)
-   "Insert Windows clipborad at point. With prefix Arg, also add to kill-ring"
-   (interactive "P")
-   (let ((clip (wsl-clipboard-to-string)))
-  (insert clip)
-  (if arg (kill-new clip))))
-
- (advice-add 'kill-new :after #'wsl-copy-clip))
+;; Save notes to disk a few seconds after the last edit. Unsaved buffers are
+;; what a sync can't see, and what is lost when the display server takes
+;; Emacs down with it (WSLg). Notes only: saving code on idle would trigger
+;; file watchers and builds.
+(setq auto-save-visited-predicate
+      (lambda ()
+        (and buffer-file-name
+             (derived-mode-p 'org-mode)
+             (file-in-directory-p buffer-file-name org-directory))))
+(add-hook 'doom-first-file-hook #'auto-save-visited-mode)
 
 
-;; Emacs LSP Booster
-(defun lsp-booster--advice-json-parse (old-fn &rest args)
-  "Try to parse bytecode instead of json."
-  (or
-   (when (equal (following-char) ?#)
-     (let ((bytecode (read (current-buffer))))
-       (when (byte-code-function-p bytecode)
-         (funcall bytecode))))
-   (apply old-fn args)))
-(advice-add (if (progn (require 'json)
-                       (fboundp 'json-parse-buffer))
-                'json-parse-buffer
-              'json-read)
-            :around
-            #'lsp-booster--advice-json-parse)
+;; Emacs LSP Booster (github.com/blahgeek/emacs-lsp-booster). Doom's +booster
+;; flag only covers eglot, so lsp-mode still needs this advice.
+(after! lsp-mode
+  (defun lsp-booster--advice-json-parse (old-fn &rest args)
+    "Try to parse bytecode instead of json."
+    (or
+     (when (equal (following-char) ?#)
+       (let ((bytecode (read (current-buffer))))
+         (when (byte-code-function-p bytecode)
+           (funcall bytecode))))
+     (apply old-fn args)))
+  (advice-add (if (fboundp 'json-parse-buffer)
+                  'json-parse-buffer
+                'json-read)
+              :around
+              #'lsp-booster--advice-json-parse)
 
-(defun lsp-booster--advice-final-command (old-fn cmd &optional test?)
-  "Prepend emacs-lsp-booster command to lsp CMD."
-  (let ((orig-result (funcall old-fn cmd test?)))
-    (if (and (not test?)                             ;; for check lsp-server-present?
-             (not (file-remote-p default-directory)) ;; see lsp-resolve-final-command, it would add extra shell wrapper
-             lsp-use-plists
-             (not (functionp 'json-rpc-connection))  ;; native json-rpc
-             (executable-find "emacs-lsp-booster"))
-        (progn
-          (when-let ((command-from-exec-path (executable-find (car orig-result))))  ;; resolve command from exec-path (in case not found in $PATH)
-            (setcar orig-result command-from-exec-path))
-          (message "Using emacs-lsp-booster for %s!" orig-result)
-          (cons "emacs-lsp-booster" orig-result))
-      orig-result)))
-(advice-add 'lsp-resolve-final-command :around #'lsp-booster--advice-final-command)
+  (defun lsp-booster--advice-final-command (old-fn cmd &optional test?)
+    "Prepend emacs-lsp-booster command to lsp CMD."
+    (let ((orig-result (funcall old-fn cmd test?)))
+      (if (and (not test?)                             ;; for check lsp-server-present?
+               (not (file-remote-p default-directory)) ;; see lsp-resolve-final-command, it would add extra shell wrapper
+               lsp-use-plists
+               (not (functionp 'json-rpc-connection))  ;; native json-rpc
+               (executable-find "emacs-lsp-booster"))
+          (progn
+            (when-let ((command-from-exec-path (executable-find (car orig-result))))  ;; resolve command from exec-path (in case not found in $PATH)
+              (setcar orig-result command-from-exec-path))
+            (message "Using emacs-lsp-booster for %s!" orig-result)
+            (cons "emacs-lsp-booster" orig-result))
+        orig-result)))
+  (advice-add 'lsp-resolve-final-command :around #'lsp-booster--advice-final-command))

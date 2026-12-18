@@ -50,21 +50,11 @@
 ;(unpin! t)
 
 
-(unpin! org-roam)
-(package! org-roam-ui)
+;; Every package is pinned to the commit installed on 2026-12-17, so each host
+;; builds the same thing. To update one: bump its pin, then `doom sync'.
+(package! org-super-agenda :pin "fb20ad9c8a9705aa05d40751682beae2d094e0fe")
+(package! org-ql :pin "4b8330a683c43bb4a2c64ccce8cd5a90c8b174ca")
+(package! consult-org-roam :pin "611d9a12e8dd4f4a53c89ffd9dba921267592cc4")
 
-(package! org-super-agenda)
-(package! org-ql)
-(package! consult-org-roam)
-(package! org-gtd)
-
-(package! zoxide)
-(package! hledger-mode)
-(package! flycheck-hledger)
-(package! just-mode)
-
-(package! lister)
-(package! delve
-  :recipe (:host github
-           :repo "publicimageltd/delve"
-           :type git))
+(package! zoxide :pin "0ec359c83b041c8ffe2ec0e70b16c5d218d9bfd9")
+(package! just-mode :pin "5513ab0350d2701a94deb8cafef57d3c369a5e9b")

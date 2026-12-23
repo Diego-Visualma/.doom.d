@@ -237,23 +237,35 @@ Next steps, in order:
    - Phone: an edit made there reached GitHub and the WSL host's timer
      fast-forwarded to it.
    - The Nix workstation config with `org-sync.nix` is pushed, merged
-     with commits from other hosts. The merged config was not built on
-     the WSL host.
+     with commits from other hosts. The merged config builds
+     for the WSL host (built 2026-12-22, not switched to: the running
+     system predates the merge) and evaluates, with the timer, for the
+     four other NixOS hosts and the four Home Manager hosts.
 
    To do, in order:
    - Other hosts (next, because nothing else is left that an agent on
-     the WSL host can do; each needs the user at the machine): remove
-     the `~/org` folder from Syncthing first (the timer refuses to start
-     while `~/org/.stfolder` exists), check that `~/.ssh/id_ed25519`
-     reaches GitHub without a prompt, pull the Nix config, then switch.
-     A host whose `~/org/.attach` holds files the WSL host didn't have
-     will commit them; the same file on both sides merges cleanly.
+     the WSL host can do; each needs the user at the machine, planned
+     for 2026-12-23). The user said on 2026-12-22 that only four hosts
+     matter besides the phone: this one, `armadillo-pop`, and the laptop's
+     WSL and Pop!_OS sides (`nixwsl-lap` and `machaca-lap`, going by the
+     flake's names).
+     - `armadillo-pop` is the only one with Syncthing set up: remove the
+       `~/org` folder from Syncthing first (the timer refuses to start
+       while `~/org/.stfolder` exists). If its `~/org/.attach` holds
+       files the WSL host didn't have, it will commit them; the same
+       file on both sides merges cleanly.
+     - The laptop is a clean install on both sides: clone the notes repo
+       to `~/org`, then `systemctl --user start org-sync.timer` (the
+       timer's condition is only checked when it starts).
+     - On each: check that `~/.ssh/id_ed25519` reaches GitHub without a
+       prompt, pull the Nix config, then switch.
    - Not yet seen anywhere: the commit of a note edited in Emacs, that
      edit arriving on the phone, the mode line warning in a real frame,
      a conflict between the phone and a computer, Orgzly's auto-sync.
-   - Phone leftovers, the user's call: the old Syncthing copy of the
-     notes is still on the phone, and Orgzly pushed its sample notebook
-     (`Getting Started with Orgzly.org`) to the repo.
+   - Phone leftover, the user's call: the old Syncthing copy of the
+     notes is still on the phone. (On 2026-12-22 the user deleted the
+     stubs and outdated notes from the phone, Orgzly's sample notebook
+     included; the deletions reached the repo and the WSL host.)
    - Decided on 2026-12-18: the account-wide key stays for now; each
      host gets a repo-scoped key later (one line, `key`, in
      `org-sync.nix`).
@@ -265,13 +277,46 @@ Next steps, in order:
    been captured: get its output before guessing. The Doom checkout there
    may be too old for Emacs 31.
 3. Set up Org capture templates and an agenda view for the plain-Org to-do
-   workflow.
+   workflow. Talked through on 2026-12-22:
+   - Agreed: a short keyword list, `TODO` `NEXT` `WAIT` | `DONE` `KILL`,
+     in place of Doom's nine. Orgzly's keyword settings must match.
+   - Files: `inbox.org` (captures from computers), `phone.org` (captures
+     from Orgzly; a separate file because two sides appending to one
+     file conflict in git), `todo.org`, `projects.org`. The user created
+     `inbox.org` and `phone.org` and deleted `agenda.org` and the Org
+     files in `gtd/` from the phone.
+   - Proposed, not confirmed: a "meeting" capture template into
+     `inbox.org`; `org-roam-directory` moved up to `~/org`, so links
+     from `projects.org` show as backlinks; a second roam template for
+     `roam/mba/` and an `mba.org` agenda file (the user starts an MBA
+     soon); refile targets that allow creating a parent.
+4. Migrate the old notes (Standard Notes, and `.txt` files on the Windows
+   side) into `~/org`. Agreed on 2026-12-22: a bulk import, then
+   promotion on use; no hand curation of everything. Some of these notes
+   are the only documentation of past installations.
+   - Needs the user first: a decrypted Standard Notes export and the
+     location of the Windows notes, in a staging folder outside `~/org`
+     (the timer pushes anything in `~/org` within 2 minutes). The export
+     format has not been looked at.
+   - Write a converter: one Org file per source
+     (`legacy-standard-notes.org`, `legacy-windows.org`), one heading per
+     note with its title and original dates, the text untouched. Old
+     to-dos stay plain text, with no keywords, so they don't flood the
+     agenda. Show the user a sample before anything goes into `~/org`.
+   - Before the import: the user checks the notes for secrets (Wi-Fi
+     keys, device passwords, licence keys); the repo is on GitHub and on
+     the phone.
+   - After: one triage pass by the user (an hour at most), then a roam
+     note for each installation that is still running. Other notes are
+     promoted with `org-roam-extract-subtree` when a search lands on
+     them. Nothing new is written in Standard Notes from import day.
 
 Open items:
 
 - `init.el` enables LSP for about 15 languages. Trimming them is the
   user's call.
-- `org-agenda-files` still lists `~/org/gtd/`, which holds three files
-  from 2023. Moving or deleting them is the user's call.
+- `org-agenda-files` still lists `~/org/agenda.org` (deleted on
+  2026-12-22, so the agenda asks about a missing file) and `~/org/gtd/`
+  (no Org files left). Step 3 replaces the list.
 - The clipboard was not re-tested with real keypresses after the final
   config edit; the setting is the one that passed.

@@ -148,7 +148,8 @@ without being asked.
 
 ## The `~/org` sync
 
-Set up on 2026-12-18. The moving parts are in three repos:
+Set up on 2026-12-18, the phone on 2026-12-22. The moving parts are in
+three repos and on the phone:
 
 - **Nix workstation config**, `users/apps/org-sync.nix`: a systemd user
   timer (`org-sync.timer`, every 2 minutes) runs a plain-git script:
@@ -165,6 +166,28 @@ Set up on 2026-12-18. The moving parts are in three repos:
   git-lfs files (`.gitattributes`). LFS needs nothing per clone: Home
   Manager sets the filters (`programs.git.lfs`), and git-lfs installs its
   hooks the first time a filter runs.
+
+- **Phone** (GrapheneOS): Orgzly Revived, installed with Obtainium,
+  clones the GitHub repo into its own app storage and syncs with a key
+  it made itself (deploy key `orgzly-phone`, read-write, on the notes
+  repo only). What shaped the setup:
+  - Only the `fdroid` APK has git (Obtainium: APK filter `fdroid`), and
+    "Git repository type" must be turned on under Developer options.
+  - 1.26.0 can't generate SSH keys or sync over SSH (upstream issue
+    #1153). The phone runs `weekly-unstable-26.12.22`, which has the fix
+    and still reports itself as 1.26.0. Go back to stable releases once
+    one newer than 1.26.0 is out.
+  - "Support repository subfolders" is on: most notes are in `roam/`.
+  - The app ships JGit without the LFS module (read in its source,
+    2026-12-22): attachments arrive as small pointer files and can't be
+    opened on the phone. It loads only Org files and commits only the
+    file it changed, so the pointers are not rewritten.
+  - The first save of a notebook on the phone rewrites its blank lines
+    (`notes.org`: 190 added, 14 removed, text intact).
+  - It merges where `org-sync` rebases. The two fit: `org-sync` only
+    rebases commits it has not pushed. Per its source, a conflict leaves
+    the phone's edit on a `merge-<file>-<hash>-<date>` branch.
+  - Its commits are authored as "Diego-orgzly".
 
 ```sh
 systemctl --user list-timers org-sync.timer
@@ -196,7 +219,7 @@ must never be a Syncthing folder again.
 - To-dos are plain Org (capture, agenda, `org-super-agenda`). `org-gtd`,
   `delve`, `lister` and `org-roam-ui` were tried and removed on 2026-12-17.
 
-## Status (as of 2026-12-18)
+## Status (as of 2026-12-22)
 
 Verified on the WSL host only: Emacs 31.1 (pgtk), Doom 2.2.4, `doom sync`
 succeeds, the daemon starts, Org and org-roam load, the clipboard works.
@@ -205,50 +228,39 @@ The other hosts have not pulled or synced this state yet.
 Next steps, in order:
 
 1. Finish the `~/org` sync decided on 2026-12-17: git is the only
-   transport between computers; on the phone, Orgzly Revived's git sync
-   first (experimental), Syncthing-Fork to one always-on server as the
-   fallback. How it works is in "The `~/org` sync" above. State as of
-   2026-12-18:
-   - Working on the WSL host only: the timer's first runs succeeded and
-     pushed, the LFS attachment included. Checked on 2026-12-22: the
-     timer has run every 2 minutes since; three runs without network
-     (2026-12-19, 2026-12-22) failed, were retried and left no warning,
-     as designed; the mode line text, face and hover reason come out
-     right in a throwaway daemon with a test file. Not yet seen there:
-     the commit of a note edited in Emacs (no note changed since
-     2026-12-18), and the mode line warning in a real frame.
-   - The Nix workstation config's commit that adds `org-sync.nix`
-     (`ad15a71`) was pushed on 2026-12-22, merged with 8 commits from
-     other hosts. The other hosts pull it before they switch; the merged
-     config was not built on the WSL host.
+   transport between computers and the phone. How it works is in "The
+   `~/org` sync" above. State as of 2026-12-22:
+   - WSL host: the timer has run every 2 minutes since 2026-12-18. Runs
+     without network were retried and left no warning, as designed. The
+     mode line text, face and hover reason come out right in a throwaway
+     daemon with a test file.
+   - Phone: an edit made there reached GitHub and the WSL host's timer
+     fast-forwarded to it.
+   - The Nix workstation config with `org-sync.nix` is pushed, merged
+     with commits from other hosts. The merged config was not built on
+     the WSL host.
 
    To do, in order:
-   - Other hosts (all offline on 2026-12-18): remove the `~/org` folder
-     from Syncthing first (the timer refuses to start while
-     `~/org/.stfolder` exists), check that `~/.ssh/id_ed25519` reaches
-     GitHub without a prompt, then switch. A host whose `~/org/.attach`
-     holds files the WSL host didn't have will commit them; the same
-     file on both sides merges cleanly.
-   - Phone: Orgzly Revived with a repo-scoped deploy key. Read in its
-     source on 2026-12-22 (commit `c6aa0b2`), not tried on the phone:
-     - The app makes the SSH key itself (ed25519, kept in the Android
-       keystore) and shows the public half: add that to the GitHub repo
-       as a deploy key with write access.
-     - It ships JGit without the LFS module, so attachments arrive as
-       small pointer files and stay that way. It loads only Org files and
-       commits only the file it changed, so the pointers are not
-       rewritten. Attachments can't be opened on the phone.
-     - Subfolders are off by default. Most notes are in `roam/`, so turn
-       on the subfolder setting before the first sync.
-     - It merges where `org-sync` rebases. The two fit: `org-sync` only
-       rebases commits it has not pushed. A conflict on the phone leaves
-       the phone's edit on a `merge-<file>-<hash>-<date>` branch.
+   - Other hosts (next, because nothing else is left that an agent on
+     the WSL host can do; each needs the user at the machine): remove
+     the `~/org` folder from Syncthing first (the timer refuses to start
+     while `~/org/.stfolder` exists), check that `~/.ssh/id_ed25519`
+     reaches GitHub without a prompt, pull the Nix config, then switch.
+     A host whose `~/org/.attach` holds files the WSL host didn't have
+     will commit them; the same file on both sides merges cleanly.
+   - Not yet seen anywhere: the commit of a note edited in Emacs, that
+     edit arriving on the phone, the mode line warning in a real frame,
+     a conflict between the phone and a computer, Orgzly's auto-sync.
+   - Phone leftovers, the user's call: the old Syncthing copy of the
+     notes is still on the phone, and Orgzly pushed its sample notebook
+     (`Getting Started with Orgzly.org`) to the repo.
    - Decided on 2026-12-18: the account-wide key stays for now; each
      host gets a repo-scoped key later (one line, `key`, in
      `org-sync.nix`).
    - Open, the user's call: moving the remote to the self-hosted Forgejo
      (LFS without GitHub's quota). The phone and every host must reach it
-     from outside the LAN. After a move: `git lfs push --all <remote>`.
+     from outside the LAN. After a move: `git lfs push --all <remote>`,
+     and a new deploy key for the phone.
 2. Fix `doom sync` on the Pop!_OS desktop where it fails. The error hasn't
    been captured: get its output before guessing. The Doom checkout there
    may be too old for Emacs 31.

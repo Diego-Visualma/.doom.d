@@ -210,11 +210,17 @@ Next steps, in order:
    fallback. How it works is in "The `~/org` sync" above. State as of
    2026-12-18:
    - Working on the WSL host only: the timer's first runs succeeded and
-     pushed, the LFS attachment included. Not yet seen there: the commit
-     of a note edited in Emacs, and the mode line warning in a frame.
-   - The Nix workstation config's commit that adds `org-sync.nix` was
-     not pushed on 2026-12-18. The other hosts need it before they
-     switch.
+     pushed, the LFS attachment included. Checked on 2026-12-22: the
+     timer has run every 2 minutes since; three runs without network
+     (2026-12-19, 2026-12-22) failed, were retried and left no warning,
+     as designed; the mode line text, face and hover reason come out
+     right in a throwaway daemon with a test file. Not yet seen there:
+     the commit of a note edited in Emacs (no note changed since
+     2026-12-18), and the mode line warning in a real frame.
+   - The Nix workstation config's commit that adds `org-sync.nix`
+     (`ad15a71`) was pushed on 2026-12-22, merged with 8 commits from
+     other hosts. The other hosts pull it before they switch; the merged
+     config was not built on the WSL host.
 
    To do, in order:
    - Other hosts (all offline on 2026-12-18): remove the `~/org` folder
@@ -223,9 +229,20 @@ Next steps, in order:
      GitHub without a prompt, then switch. A host whose `~/org/.attach`
      holds files the WSL host didn't have will commit them; the same
      file on both sides merges cleanly.
-   - Phone: Orgzly Revived with a repo-scoped deploy key. Its git sync
-     (JGit) is not expected to fetch LFS objects: check what it does with
-     the pointer files.
+   - Phone: Orgzly Revived with a repo-scoped deploy key. Read in its
+     source on 2026-12-22 (commit `c6aa0b2`), not tried on the phone:
+     - The app makes the SSH key itself (ed25519, kept in the Android
+       keystore) and shows the public half: add that to the GitHub repo
+       as a deploy key with write access.
+     - It ships JGit without the LFS module, so attachments arrive as
+       small pointer files and stay that way. It loads only Org files and
+       commits only the file it changed, so the pointers are not
+       rewritten. Attachments can't be opened on the phone.
+     - Subfolders are off by default. Most notes are in `roam/`, so turn
+       on the subfolder setting before the first sync.
+     - It merges where `org-sync` rebases. The two fit: `org-sync` only
+       rebases commits it has not pushed. A conflict on the phone leaves
+       the phone's edit on a `merge-<file>-<hash>-<date>` branch.
    - Decided on 2026-12-18: the account-wide key stays for now; each
      host gets a repo-scoped key later (one line, `key`, in
      `org-sync.nix`).
